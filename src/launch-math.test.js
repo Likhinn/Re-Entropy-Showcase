@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLaunchRig, evalLaunch, TIMING } from './launch-math.js';
+import { buildLaunchRig, evalLaunch, rotate3, TIMING } from './launch-math.js';
 
 const rig = buildLaunchRig({
   middleCenter: [-0.230, 0.324, -0.102],
@@ -38,13 +38,57 @@ test('Stage 1 tube separates and falls away while Stage 2 head ignites and accel
   assert.ok(preStage.flame1 > 0.5);
   assert.equal(preStage.flame2, 0);
 
-  // During staging, tube falls below head and tumbles
+  // During staging, tube falls below head and tumbles away from the head's attitude
   assert.ok(justAfterSep.tube.pos[1] < justAfterSep.head.pos[1]);
-  assert.notDeepEqual(justAfterSep.tube.rot, [0, 0, 0]);
+  assert.notDeepEqual(justAfterSep.tube.quat, justAfterSep.head.quat);
 
   // Stage 2 ignites and head accelerates strongly upward toward giant fuel
   assert.ok(midStage2.flame2 > 0.8);
   assert.ok(lateStage2.head.pos[1] > midStage2.head.pos[1] + 10);
+});
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+// degrees between where the camera looks and the direction to p
+function offAxis(st, p) {
+  const f = sub(st.camTarget, st.camEye), d = sub(p, st.camEye);
+  const c = (f[0] * d[0] + f[1] * d[1] + f[2] * d[2]) / (Math.hypot(...f) * Math.hypot(...d));
+  return (Math.acos(Math.min(1, c)) * 180) / Math.PI;
+}
+
+test('head stays seated on the tube, turning with it, until separation', () => {
+  for (let t = 0; t < TIMING.MECO; t += 0.05) {
+    const st = evalLaunch(t, rig);
+    const want = rotate3(st.tube.quat, rig.headOffset);
+    const got = sub(st.head.pos, st.tube.pos);
+    assert.ok(dist(want, got) < 1e-6, `head drifted off the tube at t=${t.toFixed(2)}`);
+    assert.deepEqual(st.head.quat, st.tube.quat);
+  }
+});
+
+test('chase camera keeps both Stage 2 and the giant fuel in frame', () => {
+  for (let t = TIMING.PAN_UNDER_START; t < TIMING.IMPACT; t += 0.05) {
+    const st = evalLaunch(t, rig);
+    const half = st.camFov / 2 - 1;
+    assert.ok(offAxis(st, st.head.pos) < half, `head out of frame at t=${t.toFixed(2)}`);
+    if (t >= TIMING.PAN_UNDER_END) assert.ok(offAxis(st, rig.fuelCenter) < half, `fuel out of frame at t=${t.toFixed(2)}`);
+  }
+});
+
+test('camera stays outside the fireball and comes back to a whole robot in view', () => {
+  for (let t = TIMING.IMPACT + 0.6; t < TIMING.EXPLODE_END; t += 0.05) {
+    assert.ok(dist(evalLaunch(t, rig).camEye, rig.fuelCenter) > 12, `camera inside the explosion at t=${t.toFixed(2)}`);
+  }
+  // the tower is back before the camera turns toward the robot
+  const turn = evalLaunch(TIMING.RESTORE, rig);
+  assert.equal(turn.restored, true);
+  assert.deepEqual(turn.middle.pos, rig.middleCenter);
+  assert.ok(offAxis(turn, rig.homeTarget) > turn.camFov, 'the robot is in view when the tower snaps back');
+  // and once it has turned, the robot stays in frame all the way down
+  for (let t = TIMING.EXPLODE_END + 0.7; t <= TIMING.RETURN_END; t += 0.05) {
+    const st = evalLaunch(t, rig);
+    assert.ok(offAxis(st, rig.homeTarget) < st.camFov / 2, `robot out of frame at t=${t.toFixed(2)}`);
+  }
 });
 
 test('camera pans underneath Stage 2 showing giant fuel ahead, then impacts and pans back to Entropy', () => {

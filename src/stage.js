@@ -547,7 +547,8 @@ export class Stage {
 
   // Camera tower rocket launch; see launch.js
   launch() {
-    if (this.exTo || this.rocket?.running || this.wreck?.running || this.launchPending || !Launch.available(this)) return false;
+    if (this.exTo || this.rocket?.running || this.wreck?.running || this.launchPending) return false;
+    if (!(this.rocket ||= new Launch(this)).extracted) return false; // this CAD has no camera tower to launch
     this.stopRun();
     this.tween = null;
     this.idle = false;
@@ -568,7 +569,7 @@ export class Stage {
       this.launchPending = false;
       this.tween = null;
       this.idle = false;
-      (this.rocket ||= new Launch(this)).start();
+      this.rocket.start();
       this.renderer.shadowMap.needsUpdate = true;
     } else if (this.rocket?.running) {
       this.tween = null;
@@ -733,6 +734,7 @@ export class Stage {
   // --- camera -----------------------------------------------------------------------------
   // dir: [azimuth, elevation] degrees; shift: half the share of the viewport hidden at right / bottom
   fly({ box, dir, zoom = 1, shift, dur = 1500 }) {
+    this.stopLaunch(); // the viewer moved on: put the tower back and take the camera where they asked
     const centre = box.getCenter(new THREE.Vector3());
     const th = rad(dir[0]), phi = Math.PI / 2 - rad(dir[1]);
     const fwd = new THREE.Vector3().setFromSphericalCoords(1, phi, th);

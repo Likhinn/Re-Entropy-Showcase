@@ -21,9 +21,11 @@ In the interactive view, Entropy has a timeline of its competitions: Dalton, Alb
 - Each event has its own CAD export, built into its own model:
   - `npm run model -- entropy-dalton` builds `Dalton boty.glb` into `public/model/entropy-dalton.glb`.
   - `npm run model -- entropy-albany` builds `Albany Bot.glb` into `public/model/entropy-albany.glb`.
+  - `npm run model -- entropy-dcmp` builds DCMP into `public/model/entropy-dcmp.glb` (Albany's CAD with parts borrowed from Worlds, see `BORROW`).
   - `npm run model -- entropy` builds `Entropy.glb` (Worlds) into `public/model/entropy.glb`.
-- Every event is built with Albany's hopper in place of its own. Albany also gets Dalton's battery, and Dalton gets Albany's ThriftyCam (`BORROW` in `tools/build-model.mjs`), so all three exports must be in the project folder.
+- Every event is built with Albany's hopper in place of its own. Albany and DCMP also get Dalton's battery and Worlds' rear ELP USB camera, and Dalton gets Albany's ThriftyCam (`BORROW` in `tools/build-model.mjs`), so all three exports must be in the project folder.
 - After building, run `node tools/changes.mjs`. It compares the events part by part and writes `public/model/entropy-changes.json`, which drives the highlight.
 - The events, each one's own subsystem text, and its changes are in `EVENTS` at the bottom of `src/robots/entropy.js`.
-- To add DCMP: add its export and a `ROBOTS` entry in `tools/build-model.mjs` (with `ALIGN` set if the CAD faces the other way, like Dalton and Albany), give its `EVENTS` entry a `model`, add it to `EVENTS` in `tools/changes.mjs`, then rebuild and rerun `tools/changes.mjs`.
 - Only the Worlds robot is rigged: on the earlier ones only the swerve modules move.
+- Easter eggs (space bar): on Worlds the intake blows apart (`src/crash.js`); on Dalton, Albany and DCMP the camera tower launches as a two-stage rocket at a giant fuel (`src/launch.js`, with the flight and camera path in `src/launch-math.js`). Escape cuts the launch short.
+- `npm test` runs the launch path's unit tests.

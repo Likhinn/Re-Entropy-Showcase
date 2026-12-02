@@ -154,7 +154,7 @@ export const EVENTS = [
         specs: [['Floor drive', 'Kraken X44, belted'], ['Floor wheels', '2 in stealth wheels'], ['Kicker', 'Kraken X44, 2 in flex wheels on 2 shafts']],
       },
       shooter: {
-        text: 'A full-width drum: six 4 in solid urethane wheels across one axle, spun by two Kraken X60s, for long shots and very high throughput, reinforced with 1/8 in polycarbonate diagonal corner guides. The custom flywheels come in two parts: a tapped hub machined in house from 1/4 in 6061 aluminum, held to tight tolerances so the hex shaft doesn’t round out under heavy torque, and a 1/2 in mild steel rim cut by SendCutSend to maximize moment of inertia. It shoots over the hopper and bolts onto the drivebase as its own module for fast service.',
+        text: 'A full-width drum: six 4 in solid urethane wheels across one axle, spun by two Kraken X60s, for long shots and very high throughput, with 1/8 in polycarbonate diagonal ball guides at the back corners of the hopper. The custom flywheels come in two parts: a tapped hub machined in house from 1/4 in 6061 aluminum, held to tight tolerances so the hex shaft doesn’t round out under heavy torque, and a 1/2 in mild steel rim cut by SendCutSend to maximize moment of inertia. It shoots over the hopper and bolts onto the drivebase as its own module for fast service.',
         specs: [['Drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid urethane'], ['Flywheels', '1/4 in 6061 hub, 1/2 in steel rim'], ['Guides', '1/8 in polycarbonate corner plates'], ['Mounting', 'Separate module on the drivebase']],
       },
       hood: {
