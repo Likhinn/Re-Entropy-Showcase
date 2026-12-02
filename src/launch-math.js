@@ -309,15 +309,15 @@ export function evalLaunch(t, rig) {
     visible: fuelPreHide && clampedT > 0.25,
   };
 
-  // Camera positions & targets across the 5 choreography beats
-  const padEye = add3(rig.tubeCenter, [1.05, 0.36, 1.08]);
-  const padTarget = add3(rig.tubeCenter, [-0.04, 0.16, -0.02]);
+  // Camera positions & targets across the 5 choreography beats, from the tower's side of the robot (-X)
+  const padEye = add3(rig.tubeCenter, [-1.05, 0.36, 1.08]);
+  const padTarget = add3(rig.tubeCenter, [0.04, 0.16, -0.02]);
 
   // Follow target tracks rising stack; after MECO locks cleanly onto Stage 2 head
   const followTarget = clampedT < MECO
     ? lerp3(flight.tubePos, flight.headPos, 0.55)
     : flight.headPos;
-  const sideEye = add3(followTarget, [1.08, -0.18, 1.08]);
+  const sideEye = add3(followTarget, [-1.08, -0.18, 1.08]);
 
   // Chase camera: just behind and below Stage 2, looking up past it at the giant fuel. It stays close
   // to the line of flight and aims only a little past the head, so both the head and the fuel stay in frame.
@@ -325,14 +325,14 @@ export function evalLaunch(t, rig) {
   const chase = (tc) => {
     const lag = lerp(1.5, 2.1, ramp(tc, PAN_UNDER_END, IMPACT));
     return {
-      eye: add3(sub3(flight.headPos, scale3(rig.flightDir, lag)), [0.22, -0.1, 0.22]),
+      eye: add3(sub3(flight.headPos, scale3(rig.flightDir, lag)), [-0.22, -0.1, 0.22]),
       target: lerp3(flight.headPos, rig.fuelCenter, lerp(0.06, 0.12, ramp(tc, PAN_UNDER_END, IMPACT))),
     };
   };
   const underView = chase(clampedT);
 
   // Impact: pull well back from the fuel, so the whole fireball (up to ~7 m across) fits in frame
-  const explodePullbackEye = add3(rig.fuelCenter, [12.5, -15, 13]);
+  const explodePullbackEye = add3(rig.fuelCenter, [-12.5, -15, 13]);
   const explodeTarget = [...rig.fuelCenter];
 
   let camEye, camTarget, camFov = rig.homeFov;
