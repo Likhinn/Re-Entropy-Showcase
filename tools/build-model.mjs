@@ -20,6 +20,7 @@ import { classify, rig, spin, finish, removed, recolor, setRobot, hubOf, glass, 
 const ROBOTS = {
   're-entropy': ['Kentropy Main.glb', 'robot.glb'],
   entropy: ['Entropy.glb', 'entropy.glb'],
+  'entropy-dcmp': ['Albany Bot.glb', 'entropy-dcmp.glb'],
   'entropy-albany': ['Albany Bot.glb', 'entropy-albany.glb'],
   'entropy-dalton': ['Dalton boty.glb', 'entropy-dalton.glb'],
 };
@@ -30,11 +31,29 @@ const HOPPER_SRC = 'Albany Bot.glb', HOPPER_NODE = /^400-000 \(Hopper\)/;
 const FLIP = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0.007, 1];
 const ALIGN = { 'Albany Bot.glb': FLIP, 'Dalton boty.glb': FLIP };
 // Parts one event's CAD is missing, taken from another's: [from file, the assembly or part to take,
-// mm to move it by once both CADs are lined up, optionally which of them by centre (mm), and whether to
+// mm to move it by once both CADs are lined up, optionally which of them by centre (mm) and path, and whether to
 // mirror it left to right first]
 const BORROW = {
   // Albany's tray has no battery in it: Dalton's, in the same tray
   'entropy-albany': [['Dalton boty.glb', /^Robot Battery$/, [0, 0, 0]]],
+  // DCMP: Albany base (with Albany shooter + top intake roller) + Worlds outer intake wheels,
+  // polycarbonate diagonal ball guides, reinforcement plates, +X X44 drive, and outer kicker bar
+  'entropy-dcmp': [
+    ['Dalton boty.glb', /^Robot Battery$/, [0, 0, 0]],
+    ['Entropy.glb', /^test assembl/, [3.5, 0, 0], (c, p) => Math.abs(c[1] + 591) < 5 && Math.abs(c[2] - 188) < 5 && /4" Compliant Wheel|3\.345" L/.test(p[p.length - 1])],
+    ['Entropy.glb', /^Part 1$/, [0, 0, 0], (c, p) => p.length === 2 && Math.abs(c[1] + 12) < 10 && Math.abs(c[2] - 215) < 10],
+    ['Entropy.glb', /^Static Shooter/, [0, 0, 0], (c, p) => {
+      const nm = p[p.length - 1];
+      if (nm === 'Reinforcement Plate' || nm === 'Extended Kicker Plate') return true;
+      // +X X44 motor + drive + shifted upper-to-lower kicker belt/pulleys/spacers
+      if (c[0] > 135 && c[1] > 0 && c[1] < 50 && c[2] > 320 && c[2] < 400) return true;
+      if (c[0] > 130 && c[0] < 172 && c[1] > 50 && c[1] < 90 && c[2] > 300 && c[2] < 380 && /18t Aluminum Pulley|45T 5M|0\.363" L|0\.563" L/.test(nm)) return true;
+      // outer kicker bar (replacing stealth wheels & inner spacers with compliant wheels below)
+      if (Math.abs(c[1] + 10) < 25 && Math.abs(c[2] - 309) < 25) return !/2" Stealth Wheel|0\.75" OD,(1|1\.125|1\.188)" L/.test(nm);
+      // -X drive from lower kicker to outer kicker bar
+      return c[0] > -158 && c[0] < -130 && c[1] > 10 && c[1] < 65 && c[2] > 295 && c[2] < 325 && /18t Aluminum Pulley|45T 5M|0\.375" L/.test(nm);
+    }],
+  ],
   // Dalton has the camera mount but no camera: Albany's ThriftyCam, onto Dalton's mount 12 mm higher
   // and its intake has only one side plate and one pivot drive plate: the side plate mirrored onto the other side, on the outside
   // of where the reinforcement plate sat (as on the first side)
@@ -170,7 +189,7 @@ function emit(source, M, path, R = main) {
     xf[k] = { P, Q };
   }
   const centre = mn.map((a, d) => (a + mx[d]) * 500);
-  if (R.pick && !R.pick(centre)) return;
+  if (R.pick && !R.pick(centre, path)) return;
   const place = !path[path.length - 1] && PLACE.find((f) => f.from.every((v, d) => Math.abs(v - centre[d]) < 2));
   if (place) {
     const by = place.to.map((v, d) => v - centre[d]);
@@ -253,6 +272,19 @@ for (const [file, only, by, pick, mirror] of borrow) {
   by.forEach((v, d) => { T[12 + d] = v / 1000; });
   if (mirror) T[0] = -1;
   R.g.scenes[R.g.scene || 0].nodes.forEach((n) => walk(n, mul(T, ALIGN[file] || I4), [], R));
+}
+// DCMP outer kicker bar: 7 compliant wheels (1 replacing leftmost stealth wheel + 6 equally spaced across [-133.35..146.05]) + fitted spacers
+if (ROBOT === 'entropy-dcmp') {
+  const E = opened.get('Entropy.glb'), findMesh = (name) => E.g.nodes.find((n) => clean(n.name) === name && n.mesh != null).mesh;
+  const wheel = part(findMesh('2" Compliant Wheel (60A, 3/4" Wide, 1/2" Hex Stretch Bore)'), E);
+  const sp = part(findMesh('1/2" Hex Bore Custom Spacer (0.75" OD,1" L)'), E).solid;
+  const xs = [-160.3375, ...Array.from({ length: 6 }, (_, i) => -127 + i * 53.34)];
+  for (const x of xs) emit(wheel, [0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, x / 1000, -0.010053, 0.309118, 1], ['robot', 'Static Shooter Assembly <1>', '2" Compliant Wheel (60A, 3/4" Wide, 1/2" Hex Stretch Bore)']);
+  const gaps = [[-201.612, -166.6875], [-153.9875, -147.638], [-120.65, -80.01], [-67.31, -26.67], [-13.97, 26.67], [39.37, 80.01], [92.71, 133.35], [146.05, 201.612]];
+  for (const [x0, x1] of gaps) {
+    const s = (x1 - x0) / 25.4, p = sp.p.map((v, k) => (k % 3 === 2 ? v * s : v));
+    emit({ solid: weightedNormals(p, sp.c, sp.i) }, [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, x1 / 1000, -0.010053, 0.309118, 1], ['robot', 'Static Shooter Assembly <1>', '1/2" Hex Bore Custom Spacer (0.75" OD, DCMP)']);
+  }
 }
 // Entropy's indexer floor rollers: black silicone over each 1.25" polycarbonate tube [x from, x to, y, z]
 if (ROBOT === 'entropy') for (const [x0, x1, y, z] of [[-147.5, 147.5, 8, 130], [-149.5, 145.5, -72, 134], [-149.5, 145.5, -152, 138], [-100, 106, -232, 142], [-98, 108, -311, 145]])

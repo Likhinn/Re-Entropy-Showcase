@@ -29,6 +29,17 @@ export function removed(path, [x, y, z]) {
   if (robotId === 'entropy-dalton' && name === 'Part 34' && inPath(path, /^100-000/)) return true;
   // and its old hopper push block on the intake cross bar, replaced by the drawn ones (push-block.mjs)
   if (robotId === 'entropy-dalton' && name === 'that one plastic part') return true;
+  if (robotId === 'entropy-dcmp') {
+    // Albany's outer intake wheels & spacers (replaced by Worlds' 6-wheel config)
+    if (inPath(path, /^200-000/) && Math.abs(y + 591) < 5 && Math.abs(z - 188) < 5 && x > -285 && x < 291 && /4" Compliant Wheel|Custom PLA Spacer/.test(name)) return true;
+    // Albany's -X lower kicker spacer (replaced by Worlds' outer kicker drive pulley & shorter spacer)
+    if (inPath(path, /^Static drum/) && Math.abs(y - 57) < 3 && Math.abs(z - 309) < 3 && x < -130 && /0\.969" L/.test(name)) return true;
+    // Albany's +X kicker belt/pulleys/spacers (replaced by Worlds' shifted belt & extra X44 drive)
+    if (inPath(path, /^Static drum/) && x > 130 && ((Math.abs(y - 57) < 3 && Math.abs(z - 309) < 3) || (Math.abs(y - 85) < 3 && Math.abs(z - 371) < 3)) && /0\.969" L|18t Aluminum Pulley/.test(name)) return true;
+    if (/^310-034 /.test(name)) return true;
+    // Albany's lower kicker bearing retention plates & shaft screws (replaced by Extended Kicker Plates & dual X44s)
+    if (inPath(path, /^Static drum/) && Math.abs(y - 57) < 3 && Math.abs(z - 309) < 3 && /Bearing Retention Plate|Shaft End Screw/.test(name)) return true;
+  }
   if (!reEntropy) return false;
   // unattached roller adapter and screw floating next to the hood rack
   if (/^3D-Print Adapter/.test(name) && x > 300 && Math.abs(y - 87) < 3 && Math.abs(z - 504) < 3) return true;
@@ -73,6 +84,7 @@ export const PLACE = [
 // Parts to render as clear polycarbonate: their sRGB color and alpha, else undefined.
 export function glass(path) {
   if (!reEntropy && /^220-002 \(Intake Side Plate\)/.test(path[path.length - 1])) return [0.3, 0.3, 0.3, 0.2]; // the hopper panels: CAD grey at 0.87 alpha under the 0.22 clear factor, here under the intake's 0.95
+  if (robotId === 'entropy-dcmp' && path.length === 2 && path[path.length - 1] === 'Part 1') return [0.3, 0.3, 0.3, 0.87]; // diagonal ball guides made polycarbonate
 }
 
 // Color overrides, sRGB 0..1. Anything not matched keeps its CAD color.
@@ -132,10 +144,10 @@ function classifyNumbered(path, [x, y, z]) {
   if (/^Bumper/.test(name)) return 'bumpers';
   if (/^Swerve Corner/.test(name) || inPath(path, /^SDS MK4i/)) return 'drive';
   if (inPath(path, ALBANY_HOPPER)) return /^110-/.test(name) ? 'frame' : 'hopper'; // a frame tube is filed under it
-  if (inPath(path, /^200-000/)) return 'intake';
+  if (inPath(path, /^200-000|^test assembl/)) return 'intake';
   if (inPath(path, /^600-000/)) return 'indexer';
   if (inPath(path, /^500-000/)) return 'climber';
-  if (inPath(path, /^300-000|^Drum shooter/)) return inPath(path, /^Moving Drum|^moving/) ? 'hood' : 'shooter';
+  if (inPath(path, /^300-000|^Drum shooter|^Static Shooter/)) return inPath(path, /^Moving Drum|^moving/) ? 'hood' : 'shooter';
   if (inPath(path, /^100-000/)) return name === '' ? 'power' : 'frame';
   return 'frame';
 }
