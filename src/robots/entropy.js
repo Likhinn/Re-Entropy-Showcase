@@ -158,8 +158,8 @@ export const EVENTS = [
         specs: [['Drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid urethane'], ['Flywheels', '1/4 in 6061 hub, 1/2 in steel rim'], ['Guides', '1/8 in polycarbonate corner plates'], ['Mounting', 'Separate module on the drivebase']],
       },
       hood: {
-        text: 'The hood wraps the drum and swings about its axle on a printed sector gear, driven by a Kraken X44. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
-        specs: [['Drive', 'Kraken X44 to a sector gear'], ['Pivot', 'The drum axle'], ['Backspin', '2 shafts of 2 in stealth wheels']],
+        text: 'The hood wraps the drum on a pivoting axle and swings on a 3D printed herringbone gear, driven by a Kraken X44 pivot motor. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
+        specs: [['Pivot motor', 'Kraken X44'], ['Gearing', '3D printed herringbone gear'], ['Pivot', 'Pivoting axle through the drum shaft'], ['Backspin', '2 shafts of 2 in stealth wheels']],
       },
       drive: {
         text: 'SDS MK4i swerve modules in the L2 ratio, with Kraken X60s for both drive and steering, built to take a season of hits, drops and jumps.',
@@ -185,6 +185,7 @@ export const EVENTS = [
       { title: 'Swinging Hood', label: ['Swinging', 'hood'], text: 'A new hood wraps the drum and swings about its axle.', subs: ['hood'] },
       { title: 'Compliant Intake', label: ['Compliant', 'intake'], text: 'Compliant wheels replaced the intake’s star wheels, which pushed balls away and tore off their hubs.', subs: ['intake'] },
       { title: 'Stealth Floor Wheels', label: ['Stealth', 'wheels'], text: 'The hopper floor’s vectored wheels became 2 in stealth wheels.', subs: ['indexer'] },
+      { title: 'Corner Ball Guides', label: ['Corner', 'guides'], text: 'Solid 1/8 in polycarbonate diagonal ball guides went in at the back corners of the hopper.', subs: ['frame'], name: /^Corner Guide$/ },
     ],
   },
   {
