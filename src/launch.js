@@ -61,7 +61,7 @@ function makeSoftSpriteTexture(inner, mid, outer) {
 }
 
 // Classify triangles belonging to the 3 launchable tower components without touching the rest of
-// the shooter (including 310-049 base collar) or the rear ELP USB camera on Albany/DCMP.
+// the shooter or the rear ELP USB camera on Albany/DCMP. The tube leaves with its printed base collar (310-049).
 function extractTowerGeometry(stage) {
   const shooter = stage.subs.get('shooter');
   const vision = stage.subs.get('vision');
@@ -110,8 +110,11 @@ function extractTowerGeometry(stage) {
 
         let role = null;
         if (id === 'shooter') {
-          if (sz.y > 0.28 && center.x < -0.22 && center.z < -0.05 && center.z > -0.15) {
+          const inTower = center.x < -0.22 && center.x > -0.3 && center.z < -0.05 && center.z > -0.15;
+          if (inTower && sz.y > 0.28) {
             role = 'tube';
+          } else if (inTower && center.y > 0.11 && center.y < 0.17 && sz.y < 0.05 && sz.x > 0.05) {
+            role = 'tube'; // 310-049, the printed collar the tube stands in
           } else if (
             center.x > -0.25 && center.x < -0.20
             && center.y > 0.28 && center.y < 0.36
@@ -189,8 +192,9 @@ function extractTowerGeometry(stage) {
           outNorm[i * 3 + 2] = vn.z;
         }
         if (srcCol && outCol) {
+          // getComponent undoes the model's quantization (colors are normalized uint8: 0..255 means 0..1)
           const item = srcCol.itemSize;
-          for (let c = 0; c < item; c++) outCol[i * item + c] = srcCol.array[idx * item + c];
+          for (let c = 0; c < item; c++) outCol[i * item + c] = srcCol.getComponent(idx, c);
         }
       }
 
@@ -283,15 +287,19 @@ export class Launch {
     this.middleShadow.renderOrder = 4;
     this.group.add(this.middleShadow);
 
-    // Stage 1 exhaust plume attached at base of tube
-    this.flame1Group = this.makePlume(0xfff6d2, 0xff7b1a, 0.036, 0.34);
-    this.flame1Group.position.set(0, -0.175, 0);
-    this.extracted.tube.group.add(this.flame1Group);
+    // Exhaust plumes: Stage 1 out of the bottom of the tube's collar, Stage 2 out of the bottom of the camera
+    // mount, on the tube's axis
+    const { tube, head } = this.extracted;
+    this.plumeTime = { value: 0 };
+    this.nozzle1 = tube.box.min.y - tube.center.y;
+    this.flame1Group = this.makePlume({ hot: 0xfff4d6, mid: 0xffa63d, tail: 0xff4a12, r: 0.03, len: 0.4 });
+    this.flame1Group.position.set(0, this.nozzle1, 0);
+    tube.group.add(this.flame1Group);
 
-    // Stage 2 (top camera piece) exhaust plume attached beneath 310-051 mount
-    this.flame2Group = this.makePlume(0xe0ffff, 0x38bdf8, 0.032, 0.42, 0xffaa33);
-    this.flame2Group.position.set(0, -0.042, -0.01);
-    this.extracted.head.group.add(this.flame2Group);
+    this.nozzle2 = head.box.min.y - head.center.y;
+    this.flame2Group = this.makePlume({ hot: 0xf0fdff, mid: 0x7dd3fc, tail: 0x2563eb, r: 0.026, len: 0.46 });
+    this.flame2Group.position.set(tube.center.x - head.center.x, this.nozzle2, tube.center.z - head.center.z);
+    head.group.add(this.flame2Group);
 
     // Giant Fuel target in the sky: sphere with subtle dimple bump + seam band + golden halo
     this.fuelGroup = new THREE.Group();
@@ -381,48 +389,68 @@ export class Launch {
     this.group.add(this.explosionGroup);
   }
 
-  makePlume(innerHex, outerHex, r, len, innerRimHex = null) {
+  // An exhaust plume hanging down from y = 0: a glowing shell, white-hot at the nozzle and fading through
+  // mid to tail colors into a soft tip, plus a brighter inner core and a glow at the nozzle. Additive, so
+  // it lights whatever is behind it; brightest where it faces the camera, so its edges stay soft.
+  makePlume({ hot, mid, tail, r, len }) {
     const g = new THREE.Group();
     g.visible = false;
-    const outer = new THREE.Mesh(
-      new THREE.ConeGeometry(r, len, 14, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: outerHex,
+    const strength = { value: 0 };
+    const shape = (k, l) => new THREE.LatheGeometry([
+      [0.7, 0], [1.05, -0.06], [1.2, -0.18], [1.05, -0.42], [0.62, -0.7], [0.22, -0.9], [0.001, -1],
+    ].map(([x, y]) => new THREE.Vector2(x * r * k, y * len * l)), 20);
+    const shell = (geo, hotHex, midHex, tailHex, gain) => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: this.plumeTime, uStrength: strength, uGain: { value: gain },
+          uHot: { value: new THREE.Color(hotHex) }, uMid: { value: new THREE.Color(midHex) }, uTail: { value: new THREE.Color(tailHex) },
+        },
+        vertexShader: `
+          varying vec2 vUv; varying vec3 vN, vV;
+          void main() {
+            vUv = uv;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vN = normalize(normalMatrix * normal);
+            vV = -mv.xyz;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform float uTime, uStrength, uGain;
+          uniform vec3 uHot, uMid, uTail;
+          varying vec2 vUv; varying vec3 vN, vV;
+          void main() {
+            float v = vUv.y; // 0 at the nozzle, 1 at the tip
+            float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
+            float flicker = 0.78 + 0.22 * sin(v * 26.0 - uTime * 60.0 + vUv.x * 12.566) * sin(v * 9.0 - uTime * 23.0);
+            vec3 col = mix(uHot, uMid, smoothstep(0.0, 0.3, v));
+            col = mix(col, uTail, smoothstep(0.3, 0.85, v));
+            float a = facing * (1.0 - smoothstep(0.25, 1.0, v)) * flicker * uStrength * uGain;
+            gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+          }`,
         transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
-      }),
-    );
-    outer.rotation.x = Math.PI;
-    outer.position.y = -len * 0.5;
-
-    const core = new THREE.Mesh(
-      new THREE.ConeGeometry(r * 0.52, len * 0.65, 12),
-      new THREE.MeshBasicMaterial({
-        color: innerHex,
-        transparent: true,
-        opacity: 0.96,
         blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    core.rotation.x = Math.PI;
-    core.position.y = -len * 0.33;
-
+        toneMapped: false,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.frustumCulled = false;
+      m.renderOrder = 520;
+      return m;
+    };
+    const outer = shell(shape(1, 1), hot, mid, tail, 0.9);
+    const core = shell(shape(0.5, 0.55), 0xffffff, hot, mid, 1.3);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: this.glowTex,
-      color: innerRimHex || outerHex,
+      color: mid,
       transparent: true,
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }));
-    halo.scale.setScalar(r * 5.2);
-
+    halo.scale.setScalar(r * 6);
+    halo.position.y = -r * 0.6;
     g.add(outer, core, halo);
-    g.userData = { outer, core, halo, len };
+    g.userData = { halo, strength, len };
     return g;
   }
 
@@ -550,6 +578,7 @@ export class Launch {
     const sx = (0.7 + 0.45 * strength) * (0.94 + 0.08 * flicker);
     const sy = Math.max(0.15, strength * (0.85 + 0.25 * flicker));
     plumeGroup.scale.set(sx, sy, sx);
+    plumeGroup.userData.strength.value = Math.min(1.2, strength);
     plumeGroup.userData.halo.material.opacity = Math.min(1, strength * 0.9);
   }
 
@@ -576,6 +605,7 @@ export class Launch {
     this.middleShadow.material.opacity = st.middle.alpha * 0.65 * Math.max(0, 1 - midHigh / 0.45);
 
     // Plumes
+    this.plumeTime.value = this.t;
     this.updatePlume(this.flame1Group, st.flame1, this.t);
     this.updatePlume(this.flame2Group, st.flame2, this.t);
 
@@ -594,9 +624,9 @@ export class Launch {
         if (st.flame1 > 0.15) {
           const dir = this.rig.flightDir;
           const p = new THREE.Vector3(
-            st.tube.pos[0] - dir[0] * 0.22 + (Math.random() - 0.5) * 0.03,
-            st.tube.pos[1] - dir[1] * 0.22,
-            st.tube.pos[2] - dir[2] * 0.22 + (Math.random() - 0.5) * 0.03,
+            st.tube.pos[0] + dir[0] * (this.nozzle1 - 0.05) + (Math.random() - 0.5) * 0.03,
+            st.tube.pos[1] + dir[1] * (this.nozzle1 - 0.05),
+            st.tube.pos[2] + dir[2] * (this.nozzle1 - 0.05) + (Math.random() - 0.5) * 0.03,
           );
           const v = new THREE.Vector3(
             (Math.random() - 0.5) * 0.6 - dir[0] * 2.4,
@@ -605,7 +635,8 @@ export class Launch {
           );
           this.spawnPuff(p, v, 0.055, 0.32, 0.9, 0xffd27d, 0x94a3b8);
         }
-        if (st.flame2 > 0.15) {
+        // none once the chase camera is behind Stage 2: it would fly straight through them
+        if (st.flame2 > 0.15 && this.t < TIMING.PAN_UNDER_START + 0.5) {
           const dir = this.rig.flightDir;
           const p = new THREE.Vector3(
             st.head.pos[0] - dir[0] * 0.12 + (Math.random() - 0.5) * 0.03,
