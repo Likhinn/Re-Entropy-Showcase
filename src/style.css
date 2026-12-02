@@ -51,14 +51,19 @@ body[data-leaving] :is(#stage, .hero, #spots, .events, .evnote) { opacity: 0 !im
 body[data-view=view] .events { opacity: 1; visibility: visible; transition: opacity .5s .8s }
 .events .seg { flex: 1; height: 1px; background: #d4d7dc; display: flex; align-items: center; justify-content: space-evenly }
 .events .seg:first-child, .events .seg:last-child { flex: .4 }
-.ev { position: relative; display: grid; place-items: center; width: 12px; height: 12px }
-.ev[aria-current=step] { width: 24px; height: 24px; cursor: default }
-.ev svg { width: 24px; height: 24px; flex: none; fill: none; stroke: #d4d7dc; stroke-width: 1.2; transition: transform .25s }
-.ev:not([aria-current]) svg { width: 12px; height: 12px; margin: -6px }
-.ev svg .f { fill: #d4d7dc; stroke: none }
-.ev:hover:not(:disabled):not([aria-current]) svg { transform: scale(1.25); stroke: #fff }
-.ev b { position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%); white-space: nowrap; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); transition: color .25s }
-.ev[aria-current=step] b { top: calc(100% + 3px) }
+.ev { position: relative; display: flex; align-items: center; justify-content: space-between; width: 24px; height: 24px; flex: none }
+.ev::before, .ev::after { content: ''; width: 6px; height: 1px; background: #d4d7dc; transition: transform .4s var(--ease) }
+.ev::before { transform-origin: left center }
+.ev::after { transform-origin: right center }
+.ev[aria-current=step] { cursor: default }
+.ev[aria-current=step]::before, .ev[aria-current=step]::after { transform: scaleX(0) }
+.ev svg { position: absolute; inset: 0; width: 24px; height: 24px; pointer-events: none; fill: none; stroke: #d4d7dc; stroke-width: 1.2 }
+.ev .arcs { transform-origin: 50% 50%; transform: perspective(100px) rotateX(90deg); opacity: 0; transition: transform .45s var(--ease), opacity .18s .22s }
+.ev[aria-current=step] .arcs { transform: perspective(100px) rotateX(0deg); opacity: 1; transition: transform .55s var(--ease), opacity .16s }
+.ev .node .c { fill: transparent; stroke: #d4d7dc; stroke-width: 2.2; transform-origin: 12px 12px; transform: scale(.45); transition: transform .4s var(--ease), fill .3s, stroke .3s }
+.ev[aria-current=step] .node .c { fill: #d4d7dc; stroke: transparent; transform: scale(1) }
+.ev:hover:not(:disabled):not([aria-current]) .node .c { transform: scale(.58); stroke: #fff }
+.ev b { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); transition: color .25s }
 .ev[aria-current=step] b, .ev:hover:not(:disabled) b { color: #fff }
 .ev:disabled { cursor: default; opacity: .4 }
 /* what was changed for the next event: one point on the line */

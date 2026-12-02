@@ -13,6 +13,7 @@ import { OLD, flywheelDrive, intakeBelt } from './flywheel-drive.mjs';
 import { elastic } from './elastic.mjs';
 import { roller } from './roller.mjs';
 import { pushBlock, PUSH_BLOCKS } from './push-block.mjs';
+import { cornerGuide, CORNER_GUIDES } from './corner-guide.mjs';
 import { weightedNormals } from './normals.mjs';
 import * as FIXES from './subsystems.mjs';
 import { classify, rig, spin, finish, removed, recolor, setRobot, hubOf, glass, DROP, POLY_GRAY } from './subsystems.mjs';
@@ -34,14 +35,17 @@ const ALIGN = { 'Albany Bot.glb': FLIP, 'Dalton boty.glb': FLIP };
 // mm to move it by once both CADs are lined up, optionally which of them by centre (mm) and path, and whether to
 // mirror it left to right first]
 const BORROW = {
-  // Albany's tray has no battery in it: Dalton's, in the same tray
-  'entropy-albany': [['Dalton boty.glb', /^Robot Battery$/, [0, 0, 0]]],
+  // Albany's tray has no battery in it: Dalton's, in the same tray; rear ELP USB camera from Worlds
+  'entropy-albany': [
+    ['Dalton boty.glb', /^Robot Battery$/, [0, 0, 0]],
+    ['Entropy.glb', /^Static Shooter|^Electrical ELP USB Camera$|^$/, [3.2, 0.15, -0.03], ([x, y, z]) => x < -220 && y > 280 && z > 270],
+  ],
   // DCMP: Albany base (with Albany shooter + top intake roller) + Worlds outer intake wheels,
-  // polycarbonate diagonal ball guides, reinforcement plates, +X X44 drive, and outer kicker bar
+  // solid 1/8 in polycarbonate diagonal ball guides, reinforcement plates, +X X44 drive, outer kicker bar, and rear ELP USB camera
   'entropy-dcmp': [
     ['Dalton boty.glb', /^Robot Battery$/, [0, 0, 0]],
+    ['Entropy.glb', /^Static Shooter|^Electrical ELP USB Camera$|^$/, [3.2, 0.15, -0.03], ([x, y, z]) => x < -220 && y > 280 && z > 270],
     ['Entropy.glb', /^test assembl/, [3.5, 0, 0], (c, p) => Math.abs(c[1] + 591) < 5 && Math.abs(c[2] - 188) < 5 && /4" Compliant Wheel|3\.345" L/.test(p[p.length - 1])],
-    ['Entropy.glb', /^Part 1$/, [0, 0, 0], (c, p) => p.length === 2 && Math.abs(c[1] + 12) < 10 && Math.abs(c[2] - 215) < 10],
     ['Entropy.glb', /^Static Shooter/, [0, 0, 0], (c, p) => {
       const nm = p[p.length - 1];
       if (nm === 'Reinforcement Plate' || nm === 'Extended Kicker Plate') return true;
@@ -174,7 +178,7 @@ function emit(source, M, path, R = main) {
   if (R !== main && !path.some((n) => R.only.test(n))) return; // from another CAD: only what's borrowed
   const move = MOVE.find((f) => f.test(path));
   if (move) { M = [...M]; move.by.forEach((v, d) => { M[12 + d] += v / 1000; }); console.log('moved', path[path.length - 1]); }
-  const paint = recolor(path), clear = glass(path);
+  const clear = glass(path);
   let pm = typeof source === 'number' ? part(source, R) : source;
   if (clear) pm = { clear: pm.solid || pm.clear };
   const xf = {}, { mn, mx } = bounds();
@@ -190,6 +194,7 @@ function emit(source, M, path, R = main) {
   }
   const centre = mn.map((a, d) => (a + mx[d]) * 500);
   if (R.pick && !R.pick(centre, path)) return;
+  const paint = recolor(path, centre);
   const place = !path[path.length - 1] && PLACE.find((f) => f.from.every((v, d) => Math.abs(v - centre[d]) < 2));
   if (place) {
     const by = place.to.map((v, d) => v - centre[d]);
@@ -291,6 +296,8 @@ if (ROBOT === 'entropy') for (const [x0, x1, y, z] of [[-147.5, 147.5, 8, 130], 
   emit(roller(x0, x1, y, z, 17.6, 16), I4, ['robot', 'Indexer Assembly <1>', 'Silicone Sleeve']);
 // the blocks on the intake cross bar that push the hopper out, where the CAD doesn't have them
 for (const x of PUSH_BLOCKS[ROBOT] || []) emit(pushBlock(x), I4, ['robot', '200-000 (Intake) <1>', 'Hopper Push Block']);
+// solid 1/8 in polycarbonate diagonal corner guides for Albany and DCMP
+if (CORNER_GUIDES.has(ROBOT)) for (const side of [-1, 1]) emit(cornerGuide(side), I4, ['robot', 'Corner Guide']);
 if (RE) for (const x of [-330, 330]) emit(elastic(x), I4, ['robot', 'Hopper Complete Assembly <1>', 'Static Hopper Assembly <1>', 'Lock Elastic']);
 if (RE) for (const side of [-1, 1]) { const b = intakeBelt(side); emit(b.pm, I4, ['robot', 'Intake Master Assembly <1>', 'Intake Moving Assembly <1>', b.name]); }
 if (slots.big && slots.small) for (const { name, pm } of flywheelDrive(slots.big, slots.small)) emit(pm, I4, ['robot', 'Shootdexer Complete Assembly <1>', 'Static Shootdexer Assembly <1>', name]);

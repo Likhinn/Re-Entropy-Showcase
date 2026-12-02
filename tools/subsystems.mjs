@@ -84,13 +84,13 @@ export const PLACE = [
 // Parts to render as clear polycarbonate: their sRGB color and alpha, else undefined.
 export function glass(path) {
   if (!reEntropy && /^220-002 \(Intake Side Plate\)/.test(path[path.length - 1])) return [0.3, 0.3, 0.3, 0.2]; // the hopper panels: CAD grey at 0.87 alpha under the 0.22 clear factor, here under the intake's 0.95
-  if (robotId === 'entropy-dcmp' && path.length === 2 && path[path.length - 1] === 'Part 1') return [0.3, 0.3, 0.3, 0.87]; // diagonal ball guides made polycarbonate
+  if ((robotId === 'entropy-dcmp' || robotId === 'entropy-albany') && path.length === 2 && path[path.length - 1] === 'Corner Guide') return [0.3, 0.3, 0.3, 0.87]; // solid 1/8 in polycarbonate diagonal corner guides
 }
 
 // Color overrides, sRGB 0..1. Anything not matched keeps its CAD color.
 // the printed green of the hopper push blocks, on every Entropy (push-block.mjs draws Dalton's and Albany's)
 export const PUSH_GREEN = [0.28, 0.55, 0.16];
-export function recolor(path) {
+export function recolor(path, centre = [0, 0, 0]) {
   const name = path[path.length - 1];
   if (/^Neely Flywheely/.test(name)) return [0.84, 0.69, 0.4]; // brass
   if (/^10-32 Rivnut|^MCM 92311A433/.test(name)) return [0.66, 0.67, 0.69]; // zinc-plated steel
@@ -101,6 +101,10 @@ export function recolor(path) {
     // drum-end flywheels: light grey disc, dark grey bolt-on ring
     if (/^Part 29$/.test(name) && inPath(path, /^Static Shooter/)) return [0.78, 0.79, 0.8];
     if (/^Part 30$/.test(name) && inPath(path, /^Static Shooter/)) return [0.24, 0.245, 0.25];
+    if ((robotId === 'entropy-albany' || robotId === 'entropy-dcmp') && inPath(path, /^Static drum/) && Math.hypot(centre[1] - 83, centre[2] - 451) < 25) {
+      if (name === 'Part 1') return [0.78, 0.79, 0.8];
+      if (name === 'Part 2') return [0.24, 0.245, 0.25];
+    }
     // Dalton's star wheels in the dark gray of Albany's intake wheels
     if (robotId === 'entropy-dalton' && /^4" Compliant Star/.test(name)) return [0.22, 0.22, 0.22];
     // printed blocks on the intake cross bar that push the hopper out
@@ -139,7 +143,7 @@ function classifyEntropy(path, [x, y, z]) {
 // Entropy's earlier CADs: one numbered assembly per subsystem
 function classifyNumbered(path, [x, y, z]) {
   const name = path[path.length - 1];
-  if (inPath(path, /ThriftyCam|Camera|Orange ?Pi|Opi5/i)) return 'vision';
+  if (inPath(path, /ThriftyCam|Camera|Orange ?Pi|Opi5/i) || (name === '' && path.length === 2 && y > 280 && z > 280) || (name === 'Part 87' && x < -190 && y > 280)) return 'vision';
   if (inPath(path, /Power Distribution|Main Breaker|Robot Battery|Robot Radio|RSL|Polulu|Battery containment|Mini Power/i)) return 'power';
   if (/^Bumper/.test(name)) return 'bumpers';
   if (/^Swerve Corner/.test(name) || inPath(path, /^SDS MK4i/)) return 'drive';

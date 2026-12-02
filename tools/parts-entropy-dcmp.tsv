@@ -150,8 +150,8 @@ frame	110-004 (25" Drivebase Cross Tube)	-216,-83,70	203,51,51	-3537,1149,1352
 frame	110-005 (Bellypan)	0,0,97	686,686,3	0,1591,0
 frame	2x2 grommet	-125,-82,71	25,44,44	-2053,1160,1350
 frame	CAN Slot grommet	205,-185,98	54,54,6	3359,1608,3027
-frame	Part 1	-257,-12,215	164,164,89	-4208,3527,191
-frame	Part 1	257,-12,215	164,164,89	4208,3527,191
+frame	Corner Guide	-257,-12,215	164,164,89	-4207,3527,190
+frame	Corner Guide	257,-12,215	164,164,89	4207,3527,190
 frame	Part 18	0,279,43	305,127,3	0,707,-4578
 frame	Part 19	0,-298,43	330,89,3	0,707,4889
 frame	Part 20	140,-82,43	51,152,3	2289,707,1352
@@ -750,7 +750,6 @@ shooter	Part 1	118,83,451	6,101,102	1925,7391,-1357
 shooter	Part 2	-127,83,451	13,101,102	-2080,7391,-1357
 shooter	Part 2	127,83,451	13,101,102	2081,7391,-1357
 shooter	Part 2	63,85,371	13,18,18	1028,6071,-1392
-shooter	Part 87	-215,302,297	75,50,50	-3528,4866,-4952
 shooter	Reinforcement Plate	-179,273,316	3,111,159	-2939,5179,-4470
 shooter	Reinforcement Plate	179,273,316	3,111,159	2939,5179,-4470
 shooter	Socket button head cap screw #10-32 x 0.5	-173,-24,384	15,9,9	-2830,6287,398
@@ -792,7 +791,11 @@ vision	Binding head machine screw #2-56 x 0.5	-243,67,505	4,14,9	-3979,8281,-110
 vision	Binding head machine screw #2-56 x 0.5	-243,80,532	4,14,9	-3979,8713,-1306
 vision	Binding head machine screw #2-56 x 0.5	-272,65,506	4,14,9	-4454,8297,-1070
 vision	Binding head machine screw #2-56 x 0.5	-272,78,533	4,14,9	-4454,8729,-1272
+vision	Electrical ELP USB Camera	-230,298,297	38,28,36	-3768,4875,-4877
 vision	New Lid	-258,70,520	61,27,42	-4222,8514,-1155
 vision	PCB	-258,64,519	38,41,38	-4226,8500,-1055
+vision	Part 87	-215,302,297	75,50,50	-3528,4866,-4952
 vision	Socket button head cap screw #10-32 x 0.375	-232,73,522	9,13,10	-3802,8549,-1204
 vision	Socket button head cap screw #10-32 x 0.375	-283,70,523	9,13,10	-4631,8577,-1144
+vision		-230,291,297	31,12,29	-3768,4865,-4764
+vision		-230,294,298	30,12,28	-3768,4884,-4812

@@ -83,7 +83,7 @@ export const SUBSYSTEMS = [
 // The earlier robots aren't rigged: only their swerve modules move.
 export const CURRENT = 'worlds';
 
-const EARLY = { animated: ['drive'], runs: false, mechanisms: false, cone: false };
+const EARLY = { animated: ['drive'], runs: false, mechanisms: false, cone: false, launch: true };
 // a subsystem list in Worlds' layout (titles, hotspots, camera angles) with this event's own words
 const words = (by, add = []) => () => [...SUBSYSTEMS.map((s) => ({ ...s, ...by[s.id] })), ...add];
 
@@ -154,8 +154,8 @@ export const EVENTS = [
         specs: [['Floor drive', 'Kraken X44, belted'], ['Floor wheels', '2 in stealth wheels'], ['Kicker', 'Kraken X44, 2 in flex wheels on 2 shafts']],
       },
       shooter: {
-        text: 'A full-width drum: six 4 in solid rubber wheels across one axle, spun by two Kraken X60s, for long shots and very high throughput. It shoots over the hopper and bolts onto the drivebase as its own module for fast service.',
-        specs: [['Drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid rubber'], ['Mounting', 'Separate module on the drivebase']],
+        text: 'A full-width drum: six 4 in solid urethane wheels across one axle, spun by two Kraken X60s, for long shots and very high throughput, reinforced with 1/8 in polycarbonate diagonal corner guides. The custom flywheels come in two parts: a tapped hub machined in house from 1/4 in 6061 aluminum, held to tight tolerances so the hex shaft doesn’t round out under heavy torque, and a 1/2 in mild steel rim cut by SendCutSend to maximize moment of inertia. It shoots over the hopper and bolts onto the drivebase as its own module for fast service.',
+        specs: [['Drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid urethane'], ['Flywheels', '1/4 in 6061 hub, 1/2 in steel rim'], ['Guides', '1/8 in polycarbonate corner plates'], ['Mounting', 'Separate module on the drivebase']],
       },
       hood: {
         text: 'The hood wraps the drum and swings about its axle on a printed sector gear, driven by a Kraken X44. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
@@ -180,11 +180,11 @@ export const EVENTS = [
       },
     }),
     changes: [
-      { text: 'The climber came off, to make room for more fuel throughput.', subs: ['climber'], on: 'before' },
-      { text: 'The dual shooter became a full-width drum of six 4 in solid wheels.', subs: ['shooter'], name: /Rubber|Wheel_Core|Solid/i },
-      { text: 'A new hood wraps the drum and swings about its axle.', subs: ['hood'] },
-      { text: 'Compliant wheels replaced the intake’s star wheels, which pushed balls away and tore off their hubs.', subs: ['intake'] },
-      { text: 'The hopper floor’s vectored wheels became 2 in stealth wheels.', subs: ['indexer'] },
+      { title: 'Climber Removed', text: 'The climber came off, to make room for more fuel throughput.', subs: ['climber'], on: 'before' },
+      { title: 'Full-Width Drum', label: ['Full-width', 'drum'], text: 'The dual shooter became a full-width drum of six 4 in solid wheels.', subs: ['shooter'], name: /Rubber|Wheel_Core|Solid/i },
+      { title: 'Swinging Hood', label: ['Swinging', 'hood'], text: 'A new hood wraps the drum and swings about its axle.', subs: ['hood'] },
+      { title: 'Compliant Intake', label: ['Compliant', 'intake'], text: 'Compliant wheels replaced the intake’s star wheels, which pushed balls away and tore off their hubs.', subs: ['intake'] },
+      { title: 'Stealth Floor Wheels', label: ['Stealth', 'wheels'], text: 'The hopper floor’s vectored wheels became 2 in stealth wheels.', subs: ['indexer'] },
     ],
   },
   {
@@ -192,7 +192,7 @@ export const EVENTS = [
     subsystems: words({
       intake: {
         anchor: [0.003, 0.188, 0.591],
-        text: 'Six 4 in 60A compliant wheels span the outer roller for cleaner ball pickup, backed by the Albany secondary shaft of 2 in compliant wheels to guide balls up over the bumper. Two Kraken X60s drive the rollers, and a third drives the pivot on both sides through a long axle.',
+        text: 'Six 4 in 60A compliant wheels span the outer roller for cleaner ball pickup, backed by a secondary shaft of 2 in compliant wheels to guide balls up over the bumper. Two Kraken X60s drive the rollers, and a third drives the pivot on both sides through a long axle.',
         specs: [['Roller drive', '2× Kraken X60'], ['Wheels', '6× 4 in compliant outer, 2 in compliant top'], ['Pivot drive', 'Kraken X60, both sides through one axle'], ['Plates', '1/4 in polycarbonate on 1/4 in aluminum mounts']],
       },
       hopper: {
@@ -204,13 +204,13 @@ export const EVENTS = [
         specs: [['Floor drive', 'Kraken X44, belted'], ['Floor wheels', '2 in stealth wheels']],
       },
       shooter: {
-        text: 'The Albany full-width drum of six 4 in solid rubber wheels on printed flywheels, reinforced with side plates and polycarbonate diagonal ball guides. A second Kraken X44 on the opposite side doubles kicker power, driving an added outer kicker bar of seven 2 in compliant wheels and outer mecanum rollers.',
-        specs: [['Drum drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid rubber'], ['Kicker', '2× Kraken X44, 7× 2 in compliant outer bar'], ['Mounting', 'Separate module on the drivebase']],
+        text: 'A full-width drum of six 4 in solid urethane wheels, reinforced with side plates and 1/8 in polycarbonate diagonal ball guides. The custom flywheels come in two parts: a tapped hub machined in house from 1/4 in 6061 aluminum, held to tight tolerances so the hex shaft doesn’t round out under heavy torque, and a 1/2 in mild steel rim cut by SendCutSend to maximize moment of inertia. A second Kraken X44 on the opposite side doubles kicker power, driving an added outer kicker bar of seven 2 in compliant wheels and outer mecanum rollers.',
+        specs: [['Drum drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid urethane'], ['Flywheels', '1/4 in 6061 hub, 1/2 in steel rim'], ['Kicker', '2× Kraken X44, 7× 2 in compliant outer bar'], ['Mounting', 'Separate module on the drivebase']],
       },
       hood: {
         anchor: [0, 0.575, -0.241],
-        text: 'The hood wraps the drum and swings about its axle on a printed sector gear, driven by a Kraken X44. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
-        specs: [['Drive', 'Kraken X44 to a sector gear'], ['Pivot', 'The drum axle'], ['Backspin', '2 shafts of 2 in stealth wheels']],
+        text: 'The hood wraps the drum on a pivoting axle and swings on a 3D printed herringbone gear, driven by a Kraken X44 pivot motor. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
+        specs: [['Pivot motor', 'Kraken X44'], ['Gearing', '3D printed herringbone gear'], ['Pivot', 'Pivoting axle through the drum shaft'], ['Backspin', '2 shafts of 2 in stealth wheels']],
       },
       drive: {
         text: 'SDS MK4i swerve modules in the four corners, with Kraken X60s for both drive and steering, built to take a season of hits, drops and jumps.',
@@ -218,8 +218,8 @@ export const EVENTS = [
       },
       vision: {
         anchor: [-0.258, 0.519, -0.07],
-        text: 'A ThriftyCam on a printed mount beside the shooter localizes the robot with PhotonVision, for aligning to the hub.',
-        specs: [['Cameras', 'ThriftyCam, beside the shooter'], ['Software', 'PhotonVision']],
+        text: 'A ThriftyCam on a printed mount beside the shooter and a rear ELP USB camera localize the robot with PhotonVision, for aligning to the hub.',
+        specs: [['Cameras', 'ThriftyCam front, ELP USB rear'], ['Software', 'PhotonVision']],
       },
       power: {
         text: 'A REV PDH and the 120 A main breaker in the belly pan, the battery in a printed containment tray at the back, and a robot signal light up top. Every motor is a Kraken, so there are no separate motor controllers.',
@@ -230,8 +230,19 @@ export const EVENTS = [
         specs: [['Footprint', '33.5 × 33.5 in'], ['Mounting', '1/4-20 rivnuts']],
       },
     }),
+    changes: [
+      { title: '6-Wheel Outer Roller', label: ['6-wheel', 'intake'], text: 'Six 4 in 60A compliant wheels replaced Albany’s 60A and 35A outer roller setup.', subs: ['intake'] },
+      { title: 'Outer Kicker Bar', label: ['Outer', 'kicker'], text: 'An added outer kicker bar of seven 2 in compliant wheels and outer mecanum rollers feeds balls into the shooter.', subs: ['shooter'], name: /2" Compliant|Mechanum|Extended Kicker|ThunderHex|DCMP/i },
+      { title: 'Dual Kicker Motors', label: ['2× X44', 'kicker'], text: 'A second Kraken X44 on the opposite side doubles kicker power.', subs: ['shooter'], name: /Kraken|Pulley|45T|0\.(078|125|363|375|563|689)|Bearing/i },
+      { title: 'Shooter Side Bracing', label: ['Side', 'bracing'], text: 'Side reinforcement plates brace the shooter uprights.', subs: ['shooter'], name: /Reinforcement Plate/i },
+    ],
   },
   {
     id: 'worlds', name: 'Worlds', model: 'entropy.glb', label: 'Championship',
+    changes: [
+      { title: 'Upper Roller Removed', label: ['Upper roller', 'removed'], text: 'The upper intake roller with 2 in compliant wheels was removed.', subs: ['intake'], on: 'before' },
+      { title: 'Stealth Kicker', label: ['Stealth', 'kicker'], text: 'The outer compliant kicker bar came off and 2 in stealth wheels returned to the kicker.', subs: ['indexer'], name: /2" Stealth Wheel|1\/2" Hex Bore Custom Spacer/i },
+      { title: 'Front Camera Mount', label: ['Front', 'camera'], text: 'The front ThriftyCam moved to a centered mount above the shooter drum.', subs: ['vision'], name: /ThriftyCam|^Camera Mount$/ },
+    ],
   },
 ];

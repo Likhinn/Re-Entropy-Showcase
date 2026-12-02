@@ -7,6 +7,7 @@ import { PIVOT, CLIPS, CONE, ELASTIC, SWERVE_SECONDS, pose, swerve } from './mec
 import { Fuel, RUNS } from './fuel.js';
 import { egg, spunInPlace, EGG_SECONDS, EGG_AREA } from './egg.js';
 import { Crash } from './crash.js';
+import { Launch } from './launch.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -109,9 +110,11 @@ export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }));
+    const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    this.isSoft = !!(dbg && /swiftshader|llvmpipe|software/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || ''));
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1;
-    r.shadowMap.enabled = true;
+    r.shadowMap.enabled = !this.isSoft;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
 
@@ -125,8 +128,8 @@ export class Stage {
       return l;
     };
     const key = (this.key = light(0xffffff, 3.2, 1.6, 2.6, 1.5));
-    key.castShadow = true;
-    key.shadow.mapSize.set(4096, 4096);
+    key.castShadow = !this.isSoft;
+    key.shadow.mapSize.set(this.isSoft ? 512 : 4096, this.isSoft ? 512 : 4096);
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 8 });
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.003;
@@ -168,7 +171,7 @@ export class Stage {
   resize() {
     this.w = innerWidth;
     this.h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.isSoft ? 1 : Math.min(devicePixelRatio, 2));
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.applyShift();
@@ -206,7 +209,9 @@ export class Stage {
     this.fuel.clear();
     this.clip = null;
     this.crashPending = false;
+    this.launchPending = false;
     this.wreck?.stop();
+    this.rocket?.stop();
     this.driveT = undefined;
     this.rate = {};
     this.change.value = this.changeTo = 0;
@@ -215,7 +220,7 @@ export class Stage {
     this.afterAssembly = null;
     this.applyExplode();
     if (this.cone) this.cone.visible = false;
-    const old = { root: this.root, lift: this.lift, cone: this.cone, wreck: this.wreck, exMeshes: this.exMeshes };
+    const old = { root: this.root, lift: this.lift, cone: this.cone, wreck: this.wreck, rocket: this.rocket, exMeshes: this.exMeshes };
     const loading = this.fetchModel(url);
     await this.slide(old.lift.value, -dir * DROP, 650, (k) => k * k * k);
     const gltf = await loading;
@@ -224,8 +229,9 @@ export class Stage {
     this.scene.remove(old.root);
     if (old.cone) this.scene.remove(old.cone);
     if (old.wreck?.group) this.scene.remove(old.wreck.group);
+    if (old.rocket?.group) this.scene.remove(old.rocket.group);
     this.subs = new Map();
-    this.wreck = this.cone = null;
+    this.wreck = this.rocket = this.cone = null;
     this.focusId = null;
     this.install(gltf, explode);
     this.setMech(1, 1, 1);
@@ -407,6 +413,8 @@ export class Stage {
       this.stopRun();
       if (this.eggT !== undefined) this.eggT = EGG_SECONDS;
       this.wreck?.stop();
+      this.rocket?.stop();
+      this.launchPending = false;
       this.play('rest', true);
     }
     this.dirty = true;
@@ -537,6 +545,38 @@ export class Stage {
     this.dirty = true;
   }
 
+  // Camera tower rocket launch; see launch.js
+  launch() {
+    if (this.exTo || this.rocket?.running || this.wreck?.running || this.launchPending || !Launch.available(this)) return false;
+    this.stopRun();
+    this.tween = null;
+    this.idle = false;
+    const folded = this.mech.d < 0.99 || this.mech.h < 0.99 || this.mech.l < 0.99;
+    if (folded) this.play('rest', true);
+    this.launchPending = true;
+    this.dirty = true;
+    return true;
+  }
+
+  stopLaunch() {
+    this.launchPending = false;
+    this.rocket?.stop();
+  }
+
+  stepLaunch(dt) {
+    if (this.launchPending && !this.clip) {
+      this.launchPending = false;
+      this.tween = null;
+      this.idle = false;
+      (this.rocket ||= new Launch(this)).start();
+      this.renderer.shadowMap.needsUpdate = true;
+    } else if (this.rocket?.running) {
+      this.tween = null;
+      this.rocket.step(dt);
+    } else return;
+    this.dirty = true;
+  }
+
   // parts to pick out as changed since another event, by their centres as the model stores them
   // (int16 per vertex, see tools/changes.mjs); showChanges() fades the highlight in and out
   // groups: for each change, the centres (as the model stores them) of the parts it touched; each
@@ -545,11 +585,27 @@ export class Stage {
     const which = new Map();
     groups.forEach((keys, k) => { for (const key of keys) if (!which.has(key.join())) which.set(key.join(), k + 1); });
     const q = (v) => Math.round(v * 32767);
+    const boxes = groups.map(() => new THREE.Box3());
+    const subs = groups.map(() => null);
+    const v = new THREE.Vector3();
     for (const m of this.meshes) {
-      const c = m.geometry.attributes._center, flag = new Float32Array(c.count);
-      for (let i = 0; i < c.count; i++) flag[i] = which.get(`${q(c.getX(i))},${q(c.getY(i))},${q(c.getZ(i))}`) || 0;
+      const c = m.geometry.attributes._center, pos = m.geometry.attributes.position, flag = new Float32Array(c.count);
+      for (let i = 0; i < c.count; i++) {
+        const k = which.get(`${q(c.getX(i))},${q(c.getY(i))},${q(c.getZ(i))}`) || 0;
+        flag[i] = k;
+        if (k) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+          boxes[k - 1].expandByPoint(v);
+          subs[k - 1] ||= m.userData.sub;
+        }
+      }
       m.geometry.setAttribute('_changed', new THREE.BufferAttribute(flag, 1));
     }
+    this.changeTargets = boxes.map((box, k) => ({
+      box,
+      sub: subs[k],
+      pos: box.isEmpty() ? null : box.getCenter(new THREE.Vector3()),
+    }));
     this.changePick.value = 0;
   }
 
@@ -561,7 +617,7 @@ export class Stage {
 
   // the change (1..n) of the part under the pointer, if the highlight is showing
   changeAt(x, y) {
-    if (!this.changeTo) return 0;
+    if (!this.changeTo || this.rocket?.running) return 0;
     const ray = (this.ray ||= new THREE.Raycaster());
     ray.firstHitOnly = true;
     ray.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, -(y / this.h) * 2 + 1), this.camera);
@@ -748,6 +804,7 @@ export class Stage {
   }
 
   pick(x, y) {
+    if (this.rocket?.running) return null;
     const ray = (this.ray ||= new THREE.Raycaster());
     ray.firstHitOnly = true;
     ray.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, -(y / this.h) * 2 + 1), this.camera);
@@ -792,6 +849,7 @@ export class Stage {
       this.stepRun(dt);
       this.stepEgg(dt);
       this.stepCrash(dt);
+      this.stepLaunch(dt);
       if (this.ex !== this.exTo) {
         const d = calm ? 1 : (dt * 1000) / EXPLODE_MS;
         this.ex = this.exTo ? Math.min(1, this.ex + d) : Math.max(0, this.ex - d);
@@ -800,7 +858,7 @@ export class Stage {
       }
       this.stepCone(dt);
       if (this.tween) this.stepTween(now);
-      else {
+      else if (!this.rocket?.running) {
         this.settleShift(dt);
         this.controls.autoRotate = !!this.idle && !calm;
         this.controls.update(dt);

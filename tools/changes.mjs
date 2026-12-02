@@ -8,7 +8,7 @@
 // the viewer picks the parts each change on the timeline touched (src/robots/entropy.js EVENTS).
 import fs from 'node:fs';
 
-const EVENTS = { dalton: 'tools/parts-entropy-dalton.tsv', albany: 'tools/parts-entropy-albany.tsv', worlds: 'tools/parts-entropy.tsv' };
+const EVENTS = { dalton: 'tools/parts-entropy-dalton.tsv', albany: 'tools/parts-entropy-albany.tsv', dcmp: 'tools/parts-entropy-dcmp.tsv', worlds: 'tools/parts-entropy.tsv' };
 const NEAR = 3; // mm: same place, same size
 // fasteners come and go with the CAD's level of detail; the parts they hold show the change
 const FASTENER = /screw|SHCS|BHCS|FHCS|bolt|\bnut\b|locknut|jam nut|washer|rivet|rivnut|grommet|zip ?tie/i;
