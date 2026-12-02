@@ -187,7 +187,50 @@ export const EVENTS = [
       { text: 'The hopper floor’s vectored wheels became 2 in stealth wheels.', subs: ['indexer'] },
     ],
   },
-  { id: 'dcmp', name: 'DCMP', model: null },
+  {
+    id: 'dcmp', name: 'DCMP', model: 'entropy-dcmp.glb', robot: EARLY,
+    subsystems: words({
+      intake: {
+        anchor: [0.003, 0.188, 0.591],
+        text: 'Six 4 in 60A compliant wheels span the outer roller for cleaner ball pickup, backed by the Albany secondary shaft of 2 in compliant wheels to guide balls up over the bumper. Two Kraken X60s drive the rollers, and a third drives the pivot on both sides through a long axle.',
+        specs: [['Roller drive', '2× Kraken X60'], ['Wheels', '6× 4 in compliant outer, 2 in compliant top'], ['Pivot drive', 'Kraken X60, both sides through one axle'], ['Plates', '1/4 in polycarbonate on 1/4 in aluminum mounts']],
+      },
+      hopper: {
+        text: 'Lightened 1/4 in polycarbonate panels balance weight and flexibility, sliding in and out on 10-32 shoulder bolts with fender washers inside so they can’t pop off their rails. Cams on the intake push the hopper out and hold it there whenever the intake is down.',
+        specs: [['Panels', 'Lightened 1/4 in polycarbonate'], ['Rails', '10-32 shoulder bolts with fender washers']],
+      },
+      indexer: {
+        text: 'Inspired by FRC 254’s 2017 robot, five tube rollers carry balls across the floor off one belted Kraken X44: printed live-axle hubs with integrated pulleys, polycarbonate tubes, and silicone tubing for grip. 2 in stealth wheels keep balls moving toward the middle.',
+        specs: [['Floor drive', 'Kraken X44, belted'], ['Floor wheels', '2 in stealth wheels']],
+      },
+      shooter: {
+        text: 'The Albany full-width drum of six 4 in solid rubber wheels on printed flywheels, reinforced with side plates and polycarbonate diagonal ball guides. A second Kraken X44 on the opposite side doubles kicker power, driving an added outer kicker bar of seven 2 in compliant wheels and outer mecanum rollers.',
+        specs: [['Drum drive', '2× Kraken X60'], ['Wheels', '6× 4 in solid rubber'], ['Kicker', '2× Kraken X44, 7× 2 in compliant outer bar'], ['Mounting', 'Separate module on the drivebase']],
+      },
+      hood: {
+        anchor: [0, 0.575, -0.241],
+        text: 'The hood wraps the drum and swings about its axle on a printed sector gear, driven by a Kraken X44. Two shafts of 2 in stealth wheels put backspin on each ball as it leaves.',
+        specs: [['Drive', 'Kraken X44 to a sector gear'], ['Pivot', 'The drum axle'], ['Backspin', '2 shafts of 2 in stealth wheels']],
+      },
+      drive: {
+        text: 'SDS MK4i swerve modules in the four corners, with Kraken X60s for both drive and steering, built to take a season of hits, drops and jumps.',
+        specs: [['Modules', '4× SDS MK4i, L2'], ['Motors', '8× Kraken X60']],
+      },
+      vision: {
+        anchor: [-0.258, 0.519, -0.07],
+        text: 'A ThriftyCam on a printed mount beside the shooter localizes the robot with PhotonVision, for aligning to the hub.',
+        specs: [['Cameras', 'ThriftyCam, beside the shooter'], ['Software', 'PhotonVision']],
+      },
+      power: {
+        text: 'A REV PDH and the 120 A main breaker in the belly pan, the battery in a printed containment tray at the back, and a robot signal light up top. Every motor is a Kraken, so there are no separate motor controllers.',
+        specs: [['Distribution', 'REV PDH'], ['Main breaker', '120 A'], ['Battery', 'Printed containment tray'], ['Status', 'Robot signal light']],
+      },
+      bumpers: {
+        text: 'The bumpers mount on 1/4-20 rivnuts for very rigid mounting, so they stay put through hard hits.',
+        specs: [['Footprint', '33.5 × 33.5 in'], ['Mounting', '1/4-20 rivnuts']],
+      },
+    }),
+  },
   {
     id: 'worlds', name: 'Worlds', model: 'entropy.glb', label: 'Championship',
   },

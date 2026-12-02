@@ -38,4 +38,5 @@ const gap = (n, w, space) => Array.from({ length: n }, (_, k) => (k - (n - 1) / 
 export const PUSH_BLOCKS = {
   'entropy-dalton': gap(3, 1, 1),
   'entropy-albany': gap(3, 2, 1).flatMap((g) => [g - IN / 2, g + IN / 2]),
+  'entropy-dcmp': gap(3, 2, 1).flatMap((g) => [g - IN / 2, g + IN / 2]),
 };
