@@ -10,7 +10,6 @@ const models = Object.fromEntries(readdirSync(dir).filter((f) => /\.(glb|json)$/
 
 export default defineConfig({
   base: './', // relative paths: works at user.github.io/repo/, a custom domain, or locally
-  server: { host: '0.0.0.0', port: 3000, allowedHosts: true },
   define: { 'import.meta.env.VITE_MODELS': JSON.stringify(JSON.stringify(models)) },
   build: { target: 'es2022', chunkSizeWarningLimit: 900 }, // three.js is most of the bundle
   // the list above is read once, so start over when a model is built or added while `npm run dev` runs

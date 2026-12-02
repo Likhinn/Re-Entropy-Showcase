@@ -12,7 +12,8 @@ export const TIMING = {
   PAN_UNDER_START: 3.30,// camera begins panning underneath Stage 2
   PAN_UNDER_END: 4.75,  // camera settles underneath looking up at giant fuel
   IMPACT: 6.25,         // Stage 2 slams into the giant fuel and explodes
-  EXPLODE_END: 7.75,    // fireball settles and camera starts panning back down
+  RESTORE: 6.75,        // camera is pulled back on the fireball, far from the robot: tower goes back in place
+  EXPLODE_END: 7.45,    // fireball fades and camera starts panning back down
   RETURN_END: 9.60,     // camera finishes panning back down to Entropy
 };
 
@@ -83,44 +84,59 @@ export function buildLaunchRig({
   };
 }
 
-// Compute Stage 1 displacement along flightDir, Stage 2 displacement, and lateral lift curve
+// Quaternions as [x, y, z, w]
+const QI = [0, 0, 0, 1];
+
+// the rotation that turns +Y onto the unit vector d
+export function quatFromUp(d) {
+  const w = 1 + d[1];
+  if (w < 1e-6) return [1, 0, 0, 0];
+  const q = [d[2], 0, -d[0], w];
+  const len = Math.hypot(q[0], q[1], q[2], q[3]);
+  return q.map((n) => n / len);
+}
+
+export function quatFromAxisAngle(axis, angle) {
+  const [x, y, z] = norm3(axis), s = Math.sin(angle / 2);
+  return [x * s, y * s, z * s, Math.cos(angle / 2)];
+}
+
+export function quatMul(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+
+export function rotate3(q, v) {
+  const [x, y, z, w] = q;
+  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return [
+    v[0] + w * tx + y * tz - z * ty,
+    v[1] + w * ty + z * tx - x * tz,
+    v[2] + w * tz + x * ty - y * tx,
+  ];
+}
+
+// Stage 1 (tube) and Stage 2 (camera head) poses. Until MECO the two are one rigid stack turning about the
+// tube's centre, so the head stays seated on top of the tube while the rocket pitches over.
 function rocketFlight(t, rig) {
   const { LIFTOFF, MECO, IGNITE2, IMPACT } = TIMING;
   const sMeco = 5.1;
   const vMeco = (1.85 * sMeco) / (MECO - LIFTOFF); // ~4.58 m/s
   const headImpactDist = rig.impactDist - rig.headOffsetAlong;
 
-  // How much the rocket still climbs vertically along +Y before easing onto tilted flightDir
+  // distance travelled along the flight path
   let sTube = 0;
-  let tiltK = 0;
-  let tubeVisible = true;
-  let tubeRot = [0, 0, 0];
-  let tubeDropOffset = [0, 0, 0];
-
-  if (t >= LIFTOFF && t < MECO) {
-    const u = (t - LIFTOFF) / (MECO - LIFTOFF);
-    sTube = sMeco * Math.pow(u, 1.85);
-    tiltK = smoother(ramp(t, LIFTOFF + 0.16, LIFTOFF + 1.05));
-  } else if (t >= MECO) {
-    tiltK = 1;
-    const dt = t - MECO;
-    // Bottom tube gets a clean separation retro kick and tumbles downward under gravity
-    const vSep = vMeco - 1.15;
-    sTube = sMeco + vSep * dt;
-    tubeDropOffset = [
-      -0.06 * dt,
-      -0.5 * 9.8 * dt * dt,
-      0.04 * dt,
-    ];
-    tubeRot = [dt * 2.1, dt * 0.8, -dt * 1.65];
-    tubeVisible = dt < 2.8;
-  }
+  if (t >= LIFTOFF && t < MECO) sTube = sMeco * Math.pow((t - LIFTOFF) / (MECO - LIFTOFF), 1.85);
+  else if (t >= MECO) sTube = sMeco + (vMeco - 1.15) * (t - MECO); // retro kick at separation
 
   let sHead = sTube;
   if (t >= MECO && t < IGNITE2) {
     const dt = t - MECO;
-    // Slight drag while coasting so tube drops cleanly below it before Stage 2 fires
-    sHead = sMeco + vMeco * dt - 1.0 * dt * dt;
+    sHead = sMeco + vMeco * dt - 1.0 * dt * dt; // coasts, so the spent tube drops clear before Stage 2 fires
   } else if (t >= IGNITE2) {
     const dCoast = IGNITE2 - MECO;
     const sIgn2 = sMeco + vMeco * dCoast - 1.0 * dCoast * dCoast;
@@ -131,46 +147,33 @@ function rocketFlight(t, rig) {
     sHead = sIgn2 + vIgn2 * (u * dur2) + extra * Math.pow(u, 2.25);
   }
 
-  // Blend initial vertical launch vector (+Y) into flightDir so tube clears bottom collar straight
-  const dirTube = t < LIFTOFF + 1.05
-    ? norm3(lerp3([0, 1, 0], rig.flightDir, tiltK))
-    : rig.flightDir;
+  // straight up out of the collar, then pitching over onto flightDir
+  const tiltK = t < LIFTOFF ? 0 : smoother(ramp(t, LIFTOFF + 0.16, LIFTOFF + 1.05));
+  const dir = norm3(lerp3([0, 1, 0], rig.flightDir, tiltK));
+  const q = quatFromUp(dir);
 
-  // Pitch angle matching dirTube relative to +Y (rotates nose cleanly into flightDir)
-  const pitchX = Math.atan2(-dirTube[2], dirTube[1]);
-  const pitchZ = Math.atan2(dirTube[0], Math.hypot(dirTube[1], dirTube[2]));
+  const rumble = t < LIFTOFF ? Math.sin(t * 95) * 0.0022 * smooth(ramp(t, 0.03, LIFTOFF)) : 0;
+  const shake = [rumble, 0, -rumble * 0.7];
 
-  const rumble = t < LIFTOFF
-    ? Math.sin(t * 95) * 0.0022 * smooth(ramp(t, 0.03, LIFTOFF))
-    : 0;
-
-  const tubePos = t < LIFTOFF
-    ? [rig.tubeCenter[0] + rumble, rig.tubeCenter[1], rig.tubeCenter[2] - rumble * 0.7]
-    : add3(add3(rig.tubeCenter, scale3(dirTube, sTube)), tubeDropOffset);
-
-  const headAnchorAtTube = add3(rig.tubeCenter, scale3(dirTube, sHead));
-  // Align head offset smoothly with rocket pitch
-  const rotatedHeadOffset = [
-    rig.headOffset[0] + dirTube[0] * rig.headOffset[1] * 0.2,
-    rig.headOffset[1],
-    rig.headOffset[2] + dirTube[2] * rig.headOffset[1] * 0.2,
-  ];
-  const headPos = t < LIFTOFF
-    ? [rig.headCenter[0] + rumble, rig.headCenter[1], rig.headCenter[2] - rumble * 0.7]
-    : add3(headAnchorAtTube, t < MECO ? rig.headOffset : rotatedHeadOffset);
-
-  const headVisible = t < IMPACT + 0.04;
-  const headRot = t < LIFTOFF ? [0, 0, 0] : [pitchX, 0, -pitchZ];
-  const finalTubeRot = t < MECO ? [pitchX, 0, -pitchZ] : [pitchX + tubeRot[0], tubeRot[1], -pitchZ + tubeRot[2]];
+  // the spent tube falls and tumbles once it lets go
+  let tubeQ = q, drop = [0, 0, 0], tubeVisible = true;
+  if (t >= MECO) {
+    const dt = t - MECO;
+    drop = [-0.06 * dt, -0.5 * 9.8 * dt * dt, 0.04 * dt];
+    tubeQ = quatMul(q, quatFromAxisAngle([1, 0.35, -0.8], dt * 2.7));
+    tubeVisible = dt < 2.8;
+  }
+  const tubePos = add3(add3(add3(rig.tubeCenter, scale3(dir, sTube)), drop), shake);
+  const headPos = add3(add3(add3(rig.tubeCenter, scale3(dir, sHead)), rotate3(q, rig.headOffset)), shake);
 
   return {
     tubePos,
-    tubeRot: finalTubeRot,
+    tubeQuat: tubeQ,
     tubeVisible,
     headPos,
-    headRot,
-    headVisible,
-    dir: dirTube,
+    headQuat: q,
+    headVisible: t < IMPACT + 0.04,
+    dir,
     sHead,
   };
 }
@@ -178,7 +181,7 @@ function rocketFlight(t, rig) {
 // Middle support (310-052): snaps cleanly outward in -X (never clipping shooter frame at x = -0.19),
 // clears the robot, bounces once on the floor outside the bumper, rests, then fades back on return.
 function middleSupportState(t, rig) {
-  const { BREAK, CLEAR_AT, IMPACT, RETURN_END } = TIMING;
+  const { BREAK, CLEAR_AT, IMPACT } = TIMING;
   const [mx, my, mz] = rig.middleCenter;
   const restFloorY = rig.floor + 0.018;
 
@@ -242,11 +245,8 @@ function middleSupportState(t, rig) {
     rz = Math.PI * 0.5;
   }
 
-  // Re-appear cleanly in place right at the very end of the return pan
-  if (t >= RETURN_END - 0.55) {
-    const a = smooth(ramp(t, RETURN_END - 0.45, RETURN_END));
-    return { pos: [...rig.middleCenter], rot: [0, 0, 0], alpha: a };
-  }
+  // back in place once the camera is looking at the explosion, far from the robot
+  if (t >= TIMING.RESTORE) return { pos: [...rig.middleCenter], rot: [0, 0, 0], alpha: 1 };
   if (t >= IMPACT + 0.6) {
     const fade = 1 - smooth(ramp(t, IMPACT + 0.6, IMPACT + 1.1));
     return { pos: [x, y, z], rot: [rx, ry, rz], alpha: fade };
@@ -267,13 +267,14 @@ export function evalLaunch(t, rig) {
   const flight = rocketFlight(clampedT, rig);
   const middle = middleSupportState(clampedT, rig);
 
-  // Restore tube & head cleanly near the end of the return pan so Entropy looks whole again
-  let tube = { pos: flight.tubePos, rot: flight.tubeRot, visible: flight.tubeVisible, alpha: 1 };
-  let head = { pos: flight.headPos, rot: flight.headRot, visible: flight.headVisible, alpha: 1 };
-  if (clampedT >= RETURN_END - 0.55) {
-    const a = smooth(ramp(clampedT, RETURN_END - 0.45, RETURN_END));
-    tube = { pos: [...rig.tubeCenter], rot: [0, 0, 0], visible: true, alpha: a };
-    head = { pos: [...rig.headCenter], rot: [0, 0, 0], visible: true, alpha: a };
+  // The tower is put back while the camera is still up at the explosion, so Entropy is whole again
+  // by the time it comes back into view (launch.js then draws the robot's own parts instead)
+  const restored = clampedT >= TIMING.RESTORE;
+  let tube = { pos: flight.tubePos, quat: flight.tubeQuat, visible: flight.tubeVisible, alpha: 1 };
+  let head = { pos: flight.headPos, quat: flight.headQuat, visible: flight.headVisible, alpha: 1 };
+  if (restored) {
+    tube = { pos: [...rig.tubeCenter], quat: [...QI], visible: false, alpha: 1 };
+    head = { pos: [...rig.headCenter], quat: [...QI], visible: false, alpha: 1 };
   }
 
   // Stage 1 and Stage 2 engine intensities
@@ -318,22 +319,20 @@ export function evalLaunch(t, rig) {
     : flight.headPos;
   const sideEye = add3(followTarget, [1.08, -0.18, 1.08]);
 
-  // Bottom-up camera: positioned underneath & slightly to the side-front of Stage 2 nozzle,
-  // looking past Stage 2 upward straight at the Giant Fuel in the distance!
+  // Chase camera: just behind and below Stage 2, looking up past it at the giant fuel. It stays close
+  // to the line of flight and aims only a little past the head, so both the head and the fuel stay in frame.
   const underLerp = smoother(ramp(clampedT, PAN_UNDER_START, PAN_UNDER_END));
-  const chaseLag = lerp(1.38, 2.55, ramp(clampedT, PAN_UNDER_END, IMPACT));
-  const underEye = add3(
-    sub3(flight.headPos, scale3(rig.flightDir, chaseLag)),
-    [0.36, -0.14, 0.38]
-  );
-  const skyLookTarget = lerp3(
-    flight.headPos,
-    rig.fuelCenter,
-    lerp(0.28, 0.42, ramp(clampedT, PAN_UNDER_END, IMPACT))
-  );
+  const chase = (tc) => {
+    const lag = lerp(1.5, 2.1, ramp(tc, PAN_UNDER_END, IMPACT));
+    return {
+      eye: add3(sub3(flight.headPos, scale3(rig.flightDir, lag)), [0.22, -0.1, 0.22]),
+      target: lerp3(flight.headPos, rig.fuelCenter, lerp(0.06, 0.12, ramp(tc, PAN_UNDER_END, IMPACT))),
+    };
+  };
+  const underView = chase(clampedT);
 
-  // Impact pullback view centered right on the exploding Giant Fuel
-  const explodePullbackEye = add3(rig.fuelCenter, [4.6, -5.8, 4.9]);
+  // Impact: pull well back from the fuel, so the whole fireball (up to ~7 m across) fits in frame
+  const explodePullbackEye = add3(rig.fuelCenter, [12.5, -15, 13]);
   const explodeTarget = [...rig.fuelCenter];
 
   let camEye, camTarget, camFov = rig.homeFov;
@@ -347,21 +346,24 @@ export function evalLaunch(t, rig) {
     camEye = lerp3(padEye, sideEye, settleK);
     camTarget = lerp3(padTarget, followTarget, settleK);
   } else if (clampedT < IMPACT) {
-    camEye = lerp3(sideEye, underEye, underLerp);
-    camTarget = lerp3(followTarget, skyLookTarget, underLerp);
+    // the aim lags the swing, so Stage 2 stays in frame while the camera moves underneath it
+    camEye = lerp3(sideEye, underView.eye, underLerp);
+    camTarget = lerp3(followTarget, underView.target, Math.pow(underLerp, 3));
     // Subtle wide-angle speed punch as Stage 2 screams toward the giant fuel
     camFov = lerp(rig.homeFov, rig.homeFov + 9.5, smoother(ramp(clampedT, PAN_UNDER_END - 0.3, IMPACT)));
   } else if (clampedT < EXPLODE_END) {
-    const pullK = smoother(ramp(clampedT, IMPACT, IMPACT + 0.95));
-    const preEye = add3(sub3(flight.headPos, scale3(rig.flightDir, 2.55)), [0.36, -0.14, 0.38]);
-    const preTgt = lerp3(flight.headPos, rig.fuelCenter, 0.42);
-    camEye = lerp3(preEye, explodePullbackEye, pullK);
-    camTarget = lerp3(preTgt, explodeTarget, pullK);
+    // fast out, slow settle
+    const pullK = 1 - Math.pow(1 - ramp(clampedT, IMPACT, IMPACT + 1.1), 3);
+    const pre = chase(IMPACT);
+    camEye = lerp3(pre.eye, explodePullbackEye, pullK);
+    camTarget = lerp3(pre.target, explodeTarget, pullK);
     camFov = lerp(rig.homeFov + 9.5, rig.homeFov + 4.5, pullK);
   } else {
+    // tilt down onto the robot first, then fly down to it, so it is in view for the whole descent
     const retK = smoother(ramp(clampedT, EXPLODE_END, RETURN_END));
+    const lookK = smoother(ramp(clampedT, EXPLODE_END, EXPLODE_END + 0.7));
     camEye = lerp3(explodePullbackEye, rig.homeEye, retK);
-    camTarget = lerp3(explodeTarget, rig.homeTarget, retK);
+    camTarget = lerp3(explodeTarget, rig.homeTarget, lookK);
     camFov = lerp(rig.homeFov + 4.5, rig.homeFov, retK);
   }
 
@@ -400,6 +402,7 @@ export function evalLaunch(t, rig) {
     t: clampedT,
     phase,
     done,
+    restored,
     middle,
     tube,
     head,

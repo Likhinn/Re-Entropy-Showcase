@@ -246,50 +246,6 @@ function extractTowerGeometry(stage) {
 }
 
 export class Launch {
-  static available(stage) {
-    const shooter = stage.subs.get('shooter');
-    const vision = stage.subs.get('vision');
-    if (!shooter || !vision) return false;
-    const v = new THREE.Vector3();
-    const sz = new THREE.Vector3();
-    const c = new THREE.Vector3();
-    let hasTube = false;
-    let hasHead = false;
-    for (const part of shooter.parts) {
-      const m = part.m, g = m.geometry, pos = g.attributes.position, ctr = g.attributes._center;
-      if (!pos || !ctr) continue;
-      const idx = g.index?.array;
-      const n = idx ? idx.length : pos.count;
-      const boxes = new Map();
-      for (let i = 0; i < n; i += 3) {
-        const a = idx ? idx[i] : i;
-        const key = `${ctr.getX(a)},${ctr.getY(a)},${ctr.getZ(a)},${ctr.getW(a)}`;
-        let b = boxes.get(key);
-        if (!b) boxes.set(key, (b = new THREE.Box3()));
-        for (let k = 0; k < 3; k++) {
-          const vi = idx ? idx[i + k] : i + k;
-          b.expandByPoint(v.fromBufferAttribute(pos, vi).applyMatrix4(m.matrixWorld));
-        }
-      }
-      for (const b of boxes.values()) {
-        b.getCenter(c); b.getSize(sz);
-        if (sz.y > 0.28 && c.x < -0.22 && c.z < -0.05 && c.z > -0.15) hasTube = true;
-      }
-    }
-    for (const part of vision.parts) {
-      const m = part.m, g = m.geometry, pos = g.attributes.position, ctr = g.attributes._center;
-      if (!pos || !ctr) continue;
-      const idx = g.index?.array;
-      const n = idx ? idx.length : pos.count;
-      for (let i = 0; i < n; i += 3) {
-        const vi = idx ? idx[i] : i;
-        v.fromBufferAttribute(pos, vi).applyMatrix4(m.matrixWorld);
-        if (v.y > 0.45 && v.z > -0.16) { hasHead = true; break; }
-      }
-    }
-    return hasTube && hasHead;
-  }
-
   constructor(stage) {
     this.stage = stage;
     this.t = undefined;
@@ -536,6 +492,9 @@ export class Launch {
     cam.updateProjectionMatrix();
 
     this.group.visible = true;
+    this.savedControls = this.stage.controls.enabled;
+    this.stage.controls.enabled = false; // the flight drives the camera
+    this.restored = false;
     this.t = 0;
     this.emitAccum = 0;
     this.explodedBurst = false;
@@ -552,11 +511,8 @@ export class Launch {
     if (!this.running) return;
     this.t = undefined;
     this.group.visible = false;
-    if (this.extracted) {
-      for (const swap of this.extracted.meshSwaps) {
-        swap.m.geometry.setIndex(swap.origIndex);
-      }
-    }
+    this.restoreTower();
+    this.stage.controls.enabled = this.savedControls ?? true;
     const cam = this.stage.camera;
     if (this.savedFov) cam.fov = this.savedFov;
     if (this.savedFar) cam.far = this.savedFar;
@@ -571,11 +527,19 @@ export class Launch {
     this.stage.dirty = true;
   }
 
+  // the robot draws its own tower parts again
+  restoreTower() {
+    if (!this.extracted) return;
+    for (const swap of this.extracted.meshSwaps) swap.m.geometry.setIndex(swap.origIndex);
+    this.stage.renderer.shadowMap.needsUpdate = true;
+  }
+
   setRolePose(roleKey, state) {
     const entry = this.extracted[roleKey];
-    entry.group.visible = state.visible !== false && state.alpha > 0.005;
+    entry.group.visible = !this.restored && state.visible !== false && state.alpha > 0.005;
     entry.group.position.set(state.pos[0], state.pos[1], state.pos[2]);
-    entry.group.rotation.set(state.rot[0], state.rot[1], state.rot[2], 'XYZ');
+    if (state.quat) entry.group.quaternion.fromArray(state.quat);
+    else entry.group.rotation.set(state.rot[0], state.rot[1], state.rot[2], 'XYZ');
     for (const { uAlpha } of entry.mats) uAlpha.value = state.alpha;
   }
 
@@ -593,6 +557,12 @@ export class Launch {
     if (!this.running) return false;
     this.t += dt;
     const st = evalLaunch(this.t, this.rig);
+    if (st.restored && !this.restored) {
+      this.restored = true;
+      this.restoreTower();
+    }
+    // the falling bracket's shadow
+    if (this.t < TIMING.IMPACT) this.stage.renderer.shadowMap.needsUpdate = true;
 
     this.setRolePose('middle', st.middle);
     this.setRolePose('tube', st.tube);
@@ -647,7 +617,7 @@ export class Launch {
             -dir[1] * 4.2 + (Math.random() - 0.5) * 0.6,
             (Math.random() - 0.5) * 0.9 - dir[2] * 4.2,
           );
-          this.spawnPuff(p, v, 0.06, 0.44, 0.75, 0xbae6fd, 0xfbbf24);
+          this.spawnPuff(p, v, 0.04, 0.18, 0.4, 0xbae6fd, 0xfbbf24); // small and short-lived: the chase camera flies through them
         }
       }
     }
