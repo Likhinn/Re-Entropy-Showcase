@@ -125,12 +125,13 @@ export function rotate3(q, v) {
 function rocketFlight(t, rig) {
   const { LIFTOFF, MECO, IGNITE2, IMPACT } = TIMING;
   const sMeco = 5.1;
-  const vMeco = (1.85 * sMeco) / (MECO - LIFTOFF); // ~4.58 m/s
+  const BURN = 3; // s grows as u^3: it creeps off the pad, and the acceleration keeps building until MECO
+  const vMeco = (BURN * sMeco) / (MECO - LIFTOFF); // ~7.4 m/s
   const headImpactDist = rig.impactDist - rig.headOffsetAlong;
 
   // distance travelled along the flight path
   let sTube = 0;
-  if (t >= LIFTOFF && t < MECO) sTube = sMeco * Math.pow((t - LIFTOFF) / (MECO - LIFTOFF), 1.85);
+  if (t >= LIFTOFF && t < MECO) sTube = sMeco * Math.pow((t - LIFTOFF) / (MECO - LIFTOFF), BURN);
   else if (t >= MECO) sTube = sMeco + (vMeco - 1.15) * (t - MECO); // retro kick at separation
 
   let sHead = sTube;
@@ -148,7 +149,7 @@ function rocketFlight(t, rig) {
   }
 
   // straight up out of the collar, then pitching over onto flightDir
-  const tiltK = t < LIFTOFF ? 0 : smoother(ramp(t, LIFTOFF + 0.16, LIFTOFF + 1.05));
+  const tiltK = t < LIFTOFF ? 0 : smoother(ramp(t, LIFTOFF + 0.45, LIFTOFF + 1.5)); // pitches over once it's clear of the robot
   const dir = norm3(lerp3([0, 1, 0], rig.flightDir, tiltK));
   const q = quatFromUp(dir);
 

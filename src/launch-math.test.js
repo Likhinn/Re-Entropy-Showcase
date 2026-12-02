@@ -47,6 +47,19 @@ test('Stage 1 tube separates and falls away while Stage 2 head ignites and accel
   assert.ok(lateStage2.head.pos[1] > midStage2.head.pos[1] + 10);
 });
 
+test('Stage 1 lifts off slowly and keeps accelerating harder until MECO', () => {
+  const h = (t) => evalLaunch(t, rig).tube.pos[1];
+  const dt = 0.05;
+  let lastAcc = -Infinity;
+  for (let t = TIMING.LIFTOFF + dt; t < TIMING.MECO - dt; t += 0.1) {
+    const acc = (h(t + dt) - 2 * h(t) + h(t - dt)) / (dt * dt);
+    assert.ok(acc > lastAcc - 1e-3, `acceleration dropped at t=${t.toFixed(2)}`);
+    lastAcc = acc;
+  }
+  // barely moving in its first half second
+  assert.ok(h(TIMING.LIFTOFF + 0.5) - rig.tubeCenter[1] < 0.15);
+});
+
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 // degrees between where the camera looks and the direction to p
